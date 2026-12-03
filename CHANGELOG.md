@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/Sette/telegram-exec-notifier/compare/v0.2.1...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* **questions:** ✨ answer claude's questions and offer prompt suggestions on telegram ([d745825](https://github.com/Sette/telegram-exec-notifier/commit/d745825c47a7b678f0d13ea0faa752d331854530))
+* **questions:** ✨ answer claude's questions and offer prompt suggestions on telegram ([d994b0b](https://github.com/Sette/telegram-exec-notifier/commit/d994b0bc2b994515b72808514dbd27d7add0219d))
+
+
+### Documentation
+
+* **readme:** 📝 document the telegram questions hook and prompt suggestions ([164f731](https://github.com/Sette/telegram-exec-notifier/commit/164f731cb4e3105cf2cf668d2265323094a5c300))
+
 ## [0.2.1](https://github.com/Sette/telegram-exec-notifier/compare/v0.2.0...v0.2.1) (2026-11-28)
 
 
