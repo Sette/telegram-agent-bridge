@@ -47,7 +47,7 @@ def _decide(arguments: dict) -> dict:
     except Exception as exc:
         return _deny(f"Permission service unavailable: {exc}")
     if decision.get("behavior") == "allow":
-        return {"behavior": "allow", "updatedInput": arguments.get("input", {})}
+        return {"behavior": "allow", "updatedInput": decision.get("updatedInput") or arguments.get("input", {})}
     return _deny(decision.get("message") or "Denied by the user on Telegram.")
 
 
