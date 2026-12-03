@@ -107,6 +107,31 @@ TELEGRAM_BACKGROUND_TIMEOUT=86400 # seconds a run may continue after its final a
 
 The folder check uses the session's working directory, so a shell command inside that folder can still reach outside it (for example `cd ..`). Use a dedicated folder.
 
+### Answer Claude's questions and use its prompt suggestions from Telegram
+
+**Questions (`AskUserQuestion`).** When Claude asks a multiple-choice question, the bot sends it with one button per option (several toggles plus **Confirmar** for multi-select) and an **Outro** button: tap it and your next message becomes the answer. This works in sessions started from Telegram with no setup.
+
+To get the same from a Claude Code session running in a terminal, add a global `PreToolUse` hook in `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {"type": "command", "command": "python3 /path/to/telegram-exec-notifier/src/telegram_exec_notifier/ask_hook.py", "timeout": 660}
+        ]
+      }
+    ]
+  }
+}
+```
+
+The hook does nothing unless the flag file `~/.config/telegram-exec-notifier/ask-telegram` exists, so the terminal behaves as usual by default. Send `/ask on` (or `touch` the file) when you step away, and `/ask off` (or delete it) when you are back: while the flag is on, the terminal does not show the question until you answer on Telegram or `TELEGRAM_QUESTION_TIMEOUT` (default 600 s) passes. If the service is down, the answer does not arrive in time, or the flag is off, Claude asks in the terminal as before. Keep the hook `timeout` above `TELEGRAM_QUESTION_TIMEOUT`.
+
+**Prompt suggestions.** Sessions started from Telegram run with `--prompt-suggestions`: when Claude predicts your next prompt, the bot sends it with a **Enviar** button that runs it. Suggestions from a terminal session are not available to hooks, so they cannot be forwarded.
+
 ## Run with Docker
 
 As an alternative to systemd, run the bot as a container. The image only contains the service; the agent CLIs (`claude`, `codex`, `kiro-cli`) stay on your computer, so the compose file mounts your home directory at the same path and runs as your user.
