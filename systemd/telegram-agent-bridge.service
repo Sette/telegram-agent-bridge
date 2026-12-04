@@ -1,14 +1,14 @@
 [Unit]
-Description=Telegram execution notification forwarder
+Description=Telegram bridge for command-line AI agents
 After=network-online.target
 
 [Service]
 Type=simple
 WorkingDirectory=@PROJECT_DIR@
-LoadCredentialEncrypted=environment:%h/.config/telegram-exec-notifier/environment.cred
+LoadCredentialEncrypted=environment:%h/.config/telegram-agent-bridge/environment.cred
 Environment=PYTHONPATH=@PROJECT_DIR@/src
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/bin/python3 -m telegram_exec_notifier.server
+ExecStart=/usr/bin/python3 -m telegram_agent_bridge.server
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

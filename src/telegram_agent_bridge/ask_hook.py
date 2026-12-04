@@ -3,7 +3,7 @@
 
 Standard library only, so it runs as ``python3 /path/to/ask_hook.py`` from ``settings.json``.
 The hook stays silent (Claude then asks in the terminal as usual) unless the flag file
-``~/.config/telegram-exec-notifier/ask-telegram`` exists, the service is reachable and the answer
+``~/.config/telegram-agent-bridge/ask-telegram`` exists, the service is reachable and the answer
 arrives in time.  Toggle the flag from Telegram with ``/ask on`` and ``/ask off``.
 """
 
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-FLAG = Path.home() / ".config" / "telegram-exec-notifier" / "ask-telegram"
+FLAG = Path.home() / ".config" / "telegram-agent-bridge" / "ask-telegram"
 
 
 def _answers(questions: list, base: str, timeout: int) -> dict | None:

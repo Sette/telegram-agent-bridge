@@ -60,8 +60,8 @@ jobs:
           context: .
           push: false
           load: true
-          tags: telegram-exec-notifier:ci
+          tags: telegram-agent-bridge:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Smoke test
-        run: docker run --rm --entrypoint notify-telegram telegram-exec-notifier:ci --help
+        run: docker run --rm --entrypoint notify-telegram telegram-agent-bridge:ci --help

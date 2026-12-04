@@ -4,7 +4,7 @@ import json
 import threading
 import time
 
-from telegram_exec_notifier import questions, server
+from telegram_agent_bridge import questions, server
 
 SINGLE = {"question": "Which framework?", "header": "Framework", "multiSelect": False,
           "options": [{"label": "React", "description": "UI"}, {"label": "Vue", "description": ""}]}
