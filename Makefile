@@ -26,7 +26,7 @@ lint:
 
 test:
 	@echo "--> Running tests"
-	uv run pytest -v --cov=telegram_exec_notifier --cov-report=term-missing
+	uv run pytest -v --cov=telegram_agent_bridge --cov-report=term-missing
 
 run:
-	uv run telegram-exec-notifier
+	uv run telegram-agent-bridge

@@ -2,7 +2,7 @@
 
 import json
 
-from telegram_exec_notifier import permission_mcp
+from telegram_agent_bridge import permission_mcp
 
 
 def test_initialize_and_tools_list():
@@ -32,3 +32,23 @@ def test_unreachable_service_denies(monkeypatch):
     }
     decision = json.loads(permission_mcp._handle(call)["result"]["content"][0]["text"])
     assert decision["behavior"] == "deny"
+
+
+def test_allow_uses_updated_input_from_the_service(monkeypatch):
+    monkeypatch.setattr(permission_mcp, "urlopen", lambda *a, **k: _Reply({"behavior": "allow", "updatedInput": {"answers": {"Q": "A"}}}))
+    decision = permission_mcp._decide({"tool_name": "AskUserQuestion", "input": {"questions": []}})
+    assert decision == {"behavior": "allow", "updatedInput": {"answers": {"Q": "A"}}}
+
+
+class _Reply:
+    def __init__(self, data):
+        self.data = data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self, *args):
+        return json.dumps(self.data).encode()

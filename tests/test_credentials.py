@@ -1,6 +1,6 @@
 """Tests for the encrypted credential loader."""
 
-from telegram_exec_notifier import credentials
+from telegram_agent_bridge import credentials
 
 
 def test_parse_handles_comments_quotes_and_blank_lines():

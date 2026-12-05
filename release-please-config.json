@@ -4,7 +4,7 @@
   "include-component-in-tag": false,
   "packages": {
     ".": {
-      "package-name": "telegram-exec-notifier"
+      "package-name": "telegram-agent-bridge"
     }
   }
 }

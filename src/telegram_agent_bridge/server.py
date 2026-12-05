@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+from . import questions
 from .credentials import child_env, load_credentials
 from .formatting import markdown_to_telegram_html
 
@@ -26,13 +27,15 @@ load_credentials()
 MAX_OUTPUT = 3500
 HEARTBEAT = int(os.getenv("TELEGRAM_HEARTBEAT", "120"))
 BACKGROUND_TIMEOUT = int(os.getenv("TELEGRAM_BACKGROUND_TIMEOUT", "86400"))
-log = logging.getLogger("telegram_exec_notifier")
+log = logging.getLogger("telegram_agent_bridge")
 COMMAND_TIMEOUT = int(os.getenv("TELEGRAM_COMMAND_TIMEOUT", "1800"))
 PERMISSION_TIMEOUT = int(os.getenv("TELEGRAM_PERMISSION_TIMEOUT", "300"))
+QUESTION_TIMEOUT = int(os.getenv("TELEGRAM_QUESTION_TIMEOUT", "600"))
+ASK_FLAG = Path.home() / ".config" / "telegram-agent-bridge" / "ask-telegram"
 PERMISSION_TOKEN = secrets.token_hex(16)
 PERMISSION_TOOL = "mcp__tgperm__approve"
 SESSIONS_DIR = Path.home() / ".claude" / "projects"
-STATE_FILE = Path.home() / ".config" / "telegram-exec-notifier" / "state.json"
+STATE_FILE = Path.home() / ".config" / "telegram-agent-bridge" / "state.json"
 TAIL_BYTES = 256_000
 SYSTEM_HINT = (
     "Você responde via Telegram. Transcrições de outras sessões do Claude Code "
@@ -45,6 +48,8 @@ _session_locks: dict[str, threading.Lock] = {}
 _last_listing: list[dict] = []
 _pending: dict[str, dict] = {}
 _pending_lock = threading.Lock()
+_suggestions: dict[str, str] = {}
+MAX_SUGGESTIONS = 20
 
 
 def _auto_dir() -> Path | None:
@@ -76,6 +81,8 @@ def _describe_tool(tool_name: str, tool_input: dict) -> str:
 
 def _ask_permission(tool_name: str, tool_input: dict, cwd: str) -> dict:
     """Ask on Telegram and block until answered or timed out."""
+    if tool_name == "AskUserQuestion":
+        return _ask_user_question(tool_input)
     if _inside_auto_dir(cwd):
         return {"behavior": "allow"}
     request_id = secrets.token_hex(6)
@@ -115,14 +122,63 @@ def _ask_permission(tool_name: str, tool_input: dict, cwd: str) -> dict:
     return {"behavior": "deny", "message": "The user denied this action on Telegram."}
 
 
-def _edit_message(message_id: int, text: str) -> None:
+def _edit_message(message_id: int, text: str, markup: dict | None = None) -> None:
+    payload = {"chat_id": os.environ["TELEGRAM_CHAT_ID"], "message_id": message_id, "text": text[:4096]}
+    if markup is not None:
+        payload["reply_markup"] = markup
     try:
-        _telegram(
-            "editMessageText",
-            {"chat_id": os.environ["TELEGRAM_CHAT_ID"], "message_id": message_id, "text": text[:4096]},
-        )
+        _telegram("editMessageText", payload)
     except Exception:
         log.warning("telegram edit failed")
+
+
+def _send_with_markup(text: str, markup: dict | None) -> int:
+    payload = {"chat_id": os.environ["TELEGRAM_CHAT_ID"], "text": text[:4096]}
+    if markup is not None:
+        payload["reply_markup"] = markup
+    return _telegram("sendMessage", payload)["result"]["message_id"]
+
+
+def ask_questions(question_list: list[dict]) -> dict | None:
+    """Ask Claude's questions on Telegram; ``{question: answer}`` or ``None`` on timeout/failure."""
+    try:
+        return questions.ask_all(
+            question_list, send=_send_with_markup, edit=_edit_message, timeout=QUESTION_TIMEOUT
+        )
+    except Exception:
+        log.warning("could not ask the questions on Telegram")
+        return None
+
+
+def _ask_user_question(tool_input: dict) -> dict:
+    """Permission-tool answer for ``AskUserQuestion``: allow it with ``answers`` filled in."""
+    question_list = tool_input.get("questions")
+    if not isinstance(question_list, list) or not question_list:
+        return {"behavior": "deny", "message": "AskUserQuestion without questions."}
+    answers = ask_questions(question_list)
+    if not answers:
+        return {"behavior": "deny", "message": "The user did not answer on Telegram in time."}
+    return {"behavior": "allow", "updatedInput": {**tool_input, "answers": answers}}
+
+
+def _offer_suggestion(text: str, chat_id: int) -> None:
+    """Send Claude's predicted next prompt as a button that runs it."""
+    text = text.strip()
+    if not text:
+        return
+    key = secrets.token_hex(4)
+    with _pending_lock:
+        _suggestions[key] = text
+        while len(_suggestions) > MAX_SUGGESTIONS:
+            _suggestions.pop(next(iter(_suggestions)))
+    try:
+        _telegram("sendMessage", {
+            "chat_id": chat_id,
+            "text": f"💡 Sugestão: {text}"[:4096],
+            "reply_markup": {"inline_keyboard": [[{"text": "▶️ Enviar", "callback_data": f"s:{key}"}]]},
+        })
+    except Exception:
+        log.warning("could not send the prompt suggestion")
 
 
 def _handle_callback(callback: dict, allowed_chat: str) -> None:
@@ -132,7 +188,18 @@ def _handle_callback(callback: dict, allowed_chat: str) -> None:
         or str(callback.get("from", {}).get("id")) != allowed_chat
     ):
         return
-    parts = str(callback.get("data", "")).split(":")
+    data = str(callback.get("data", ""))
+    parts = data.split(":")
+    if parts[0] in {"q", "s"}:
+        try:
+            _telegram("answerCallbackQuery", {"callback_query_id": callback["id"]})
+        except Exception:
+            pass
+        if parts[0] == "q":
+            questions.handle_press(data)
+        else:
+            _run_suggestion(parts[1] if len(parts) == 2 else "", message)
+        return
     if len(parts) != 3 or parts[0] != "p":
         return
     with _pending_lock:
@@ -147,6 +214,17 @@ def _handle_callback(callback: dict, allowed_chat: str) -> None:
     entry["event"].set()
     verdict = "✅ Permitido" if entry["allowed"] else "❌ Negado"
     _edit_message(message["message_id"], f"{verdict}\n{message.get('text', '')}")
+
+
+def _run_suggestion(key: str, message: dict) -> None:
+    """Run a suggested prompt once, as if it had been typed."""
+    with _pending_lock:
+        text = _suggestions.pop(key, None)
+    if text is None:
+        return
+    chat_id = message["chat"]["id"]
+    _edit_message(message["message_id"], f"▶️ {text}")
+    threading.Thread(target=_run_cli, args=("claude", text, chat_id), daemon=True).start()
 
 
 def _telegram(method: str, payload: dict, *, timeout: int = 35) -> dict:
@@ -190,6 +268,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/permission":
             self._permission()
             return
+        if self.path == "/question":
+            self._question()
+            return
         if self.path != "/notify":
             self.send_error(404)
             return
@@ -210,6 +291,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.end_headers()
         self.wfile.write(b"sent\n")
+
+    def _question(self) -> None:
+        """Loopback endpoint used by the AskUserQuestion hook: block until answered or timed out."""
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if size > 64_000:
+                self.send_error(413)
+                return
+            payload = json.loads(self.rfile.read(size))
+            question_list = payload.get("questions")
+            answers = ask_questions(question_list) if isinstance(question_list, list) and question_list else None
+        except Exception:
+            answers = None
+        body = json.dumps({"answers": answers}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _permission(self) -> None:
         try:
@@ -353,7 +453,7 @@ def _claude_command(prompt: str, state: dict) -> tuple[list[str], str | None]:
         "mcpServers": {
             "tgperm": {
                 "command": sys.executable,
-                "args": ["-m", "telegram_exec_notifier.permission_mcp"],
+                "args": ["-m", "telegram_agent_bridge.permission_mcp"],
                 "env": {
                     "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
                     "TELEGRAM_NOTIFIER_URL": f"http://{host}:{port}",
@@ -372,6 +472,8 @@ def _claude_command(prompt: str, state: dict) -> tuple[list[str], str | None]:
         "--output-format",
         "stream-json",
         "--verbose",
+        "--prompt-suggestions",
+        "true",
         "--mcp-config",
         json.dumps(mcp_config),
         "--permission-prompt-tool",
@@ -473,6 +575,8 @@ def _stream_claude(command: list[str], cwd: str | None, chat_id: int, state: dic
                     last_text = block["text"].strip()
                     _safe_markdown(last_text, chat_id)
                     last_ping = time.monotonic()
+        elif kind == "prompt_suggestion":
+            _offer_suggestion(str(event.get("suggestion") or ""), chat_id)
         elif kind == "result":
             final = str(event.get("result") or "").strip()
             failed = bool(event.get("is_error"))
@@ -575,8 +679,23 @@ HELP_TEXT = (
     "/use <n> — continua a sessão n; /use new (ou /new) começa do zero\n"
     "/codex <prompt> e /kiro <prompt> — outros agentes\n"
     "O Claude pede permissão aqui no Telegram (botões Permitir/Negar).\n"
+    "/ask on|off — perguntas do Claude do terminal também chegam aqui\n"
     "O CLI roda neste computador."
 )
+
+
+def _set_ask(arg: str) -> str:
+    """``/ask on|off|status``: toggle the flag that makes the terminal hook use Telegram."""
+    arg = arg.strip().lower()
+    if arg == "on":
+        ASK_FLAG.parent.mkdir(parents=True, exist_ok=True)
+        ASK_FLAG.touch()
+    elif arg == "off":
+        ASK_FLAG.unlink(missing_ok=True)
+    elif arg not in {"", "status"}:
+        return "Use /ask on, /ask off ou /ask status."
+    state = "ligado" if ASK_FLAG.exists() else "desligado"
+    return f"Perguntas do terminal no Telegram: {state}."
 
 
 def _poll_commands() -> None:  # pylint: disable=too-many-branches
@@ -602,6 +721,8 @@ def _poll_commands() -> None:  # pylint: disable=too-many-branches
                 text = message.get("text", "").strip()
                 if not text:
                     continue
+                if not text.startswith("/") and questions.take_free_text(text):
+                    continue
                 if text.startswith("/"):
                     command, _, prompt = text.partition(" ")
                     tool = command.split("@", 1)[0].lstrip("/").lower()
@@ -610,6 +731,8 @@ def _poll_commands() -> None:  # pylint: disable=too-many-branches
                     tool, prompt = "claude", text
                 if tool in {"start", "help"}:
                     send_telegram(HELP_TEXT, chat["id"])
+                elif tool == "ask":
+                    send_telegram(_set_ask(prompt), chat["id"])
                 elif tool == "sessions":
                     _last_listing[:] = _list_sessions()
                     with _state_lock:

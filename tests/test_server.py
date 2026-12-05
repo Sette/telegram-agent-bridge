@@ -2,7 +2,7 @@
 
 import json
 
-from telegram_exec_notifier import server
+from telegram_agent_bridge import server
 
 
 def test_inside_auto_dir(tmp_path, monkeypatch):

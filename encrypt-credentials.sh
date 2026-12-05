@@ -2,7 +2,7 @@
 # Encrypt the plain environment file with systemd-creds (host key + TPM2) and remove the plain copy.
 set -euo pipefail
 
-config_dir="$HOME/.config/telegram-exec-notifier"
+config_dir="$HOME/.config/telegram-agent-bridge"
 plain="$config_dir/environment"
 encrypted="$config_dir/environment.cred"
 
