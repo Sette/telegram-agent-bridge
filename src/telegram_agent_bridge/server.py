@@ -27,15 +27,15 @@ load_credentials()
 MAX_OUTPUT = 3500
 HEARTBEAT = int(os.getenv("TELEGRAM_HEARTBEAT", "120"))
 BACKGROUND_TIMEOUT = int(os.getenv("TELEGRAM_BACKGROUND_TIMEOUT", "86400"))
-log = logging.getLogger("telegram_exec_notifier")
+log = logging.getLogger("telegram_agent_bridge")
 COMMAND_TIMEOUT = int(os.getenv("TELEGRAM_COMMAND_TIMEOUT", "1800"))
 PERMISSION_TIMEOUT = int(os.getenv("TELEGRAM_PERMISSION_TIMEOUT", "300"))
 QUESTION_TIMEOUT = int(os.getenv("TELEGRAM_QUESTION_TIMEOUT", "600"))
-ASK_FLAG = Path.home() / ".config" / "telegram-exec-notifier" / "ask-telegram"
+ASK_FLAG = Path.home() / ".config" / "telegram-agent-bridge" / "ask-telegram"
 PERMISSION_TOKEN = secrets.token_hex(16)
 PERMISSION_TOOL = "mcp__tgperm__approve"
 SESSIONS_DIR = Path.home() / ".claude" / "projects"
-STATE_FILE = Path.home() / ".config" / "telegram-exec-notifier" / "state.json"
+STATE_FILE = Path.home() / ".config" / "telegram-agent-bridge" / "state.json"
 TAIL_BYTES = 256_000
 SYSTEM_HINT = (
     "Você responde via Telegram. Transcrições de outras sessões do Claude Code "
@@ -453,7 +453,7 @@ def _claude_command(prompt: str, state: dict) -> tuple[list[str], str | None]:
         "mcpServers": {
             "tgperm": {
                 "command": sys.executable,
-                "args": ["-m", "telegram_exec_notifier.permission_mcp"],
+                "args": ["-m", "telegram_agent_bridge.permission_mcp"],
                 "env": {
                     "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
                     "TELEGRAM_NOTIFIER_URL": f"http://{host}:{port}",

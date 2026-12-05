@@ -1,9 +1,9 @@
-# Telegram Execution Notifier
+# Telegram Agent Bridge
 
-[![CI](https://github.com/Sette/telegram-exec-notifier/actions/workflows/ci.yml/badge.svg)](https://github.com/Sette/telegram-exec-notifier/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/telegram-exec-notifier)](https://pypi.org/project/telegram-exec-notifier/)
+[![CI](https://github.com/Sette/telegram-agent-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/Sette/telegram-agent-bridge/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/telegram-agent-bridge)](https://pypi.org/project/telegram-agent-bridge/)
 
-Run command-line AI agents from Telegram and get their results back on your phone. Telegram Execution Notifier connects a Telegram bot to Claude Code, Codex CLI, and Kiro CLI running on your computer, so you can delegate coding, troubleshooting, documentation, and other tasks without staying at your terminal.
+Run command-line AI agents from Telegram and get their results back on your phone. Telegram Agent Bridge connects a Telegram bot to Claude Code, Codex CLI, and Kiro CLI running on your computer, so you can delegate coding, troubleshooting, documentation, and other tasks without staying at your terminal.
 
 Send a prompt to your bot and choose which agent should handle it. The request is forwarded to the selected CLI on your computer, and the bot sends the final output to your authorized Telegram chat. This is especially useful when your agents can access local project files and skills: you can trigger workflows remotely and let an agent use the context and capabilities already configured in your CLI environment.
 
@@ -23,7 +23,7 @@ The project also provides a `notify-telegram` command for shell scripts, pipelin
 1. In Telegram, message [@BotFather](https://t.me/BotFather), run `/newbot`, and save the token it gives you.
 2. Open your new bot and send it `/start`.
 3. Find your numeric chat ID and configure it as the authorized recipient. Only messages from this chat are processed.
-4. Create the plain file `~/.config/telegram-exec-notifier/environment` with the variables below ([`.env.example`](.env.example) lists every supported one). You encrypt it in step 3, so it does not stay on disk in plain text:
+4. Create the plain file `~/.config/telegram-agent-bridge/environment` with the variables below ([`.env.example`](.env.example) lists every supported one). You encrypt it in step 3, so it does not stay on disk in plain text:
 
 ```sh
 TELEGRAM_BOT_TOKEN=your-bot-token
@@ -43,10 +43,10 @@ pip install -e .
 ### Install from PyPI
 
 ```sh
-pip install telegram-exec-notifier
+pip install telegram-agent-bridge
 ```
 
-This provides the `notify-telegram` command and `telegram-exec-notifier` (the bot service). The systemd unit and the scripts below are in this repository.
+This provides the `notify-telegram` command and `telegram-agent-bridge` (the bot service). The systemd unit and the scripts below are in this repository.
 
 ## 3. Start the user service
 
@@ -83,7 +83,7 @@ By default each message starts a new Claude conversation that knows where other 
 /use new        go back to a fresh conversation (also: /new)
 ```
 
-The active session is saved in `~/.config/telegram-exec-notifier/state.json` and survives service restarts. Sessions started by the bot itself are not listed. If the same session is open in a terminal, the bot's replies continue it separately from what you type there.
+The active session is saved in `~/.config/telegram-agent-bridge/state.json` and survives service restarts. Sessions started by the bot itself are not listed. If the same session is open in a terminal, the bot's replies continue it separately from what you type there.
 
 Claude replies are streamed: each message arrives as soon as it is written, a "still working" note appears every `TELEGRAM_HEARTBEAT` seconds while it runs, and a final message reports completion and elapsed time. Your next message is accepted as soon as the final answer is out, even if background tasks are still running.
 
@@ -93,7 +93,7 @@ The bot confirms when the task starts and sends the final output when it finishe
 
 When Claude wants to run a command or edit a file that needs permission, the bot sends a message with the tool and its command or path, plus **Permitir** / **Negar** buttons. Claude continues or adapts according to your answer. If you do not answer within `TELEGRAM_PERMISSION_TIMEOUT` seconds (default 300), the request is denied. Only the authorized chat can answer. `/codex` and `/kiro` do not use this flow.
 
-Optional settings in `~/.config/telegram-exec-notifier/environment`:
+Optional settings in `~/.config/telegram-agent-bridge/environment`:
 
 ```sh
 # Claude runs without asking when its working directory is inside this folder.
@@ -120,7 +120,7 @@ To get the same from a Claude Code session running in a terminal, add a global `
       {
         "matcher": "AskUserQuestion",
         "hooks": [
-          {"type": "command", "command": "python3 /path/to/telegram-exec-notifier/src/telegram_exec_notifier/ask_hook.py", "timeout": 660}
+          {"type": "command", "command": "python3 /path/to/telegram-agent-bridge/src/telegram_agent_bridge/ask_hook.py", "timeout": 660}
         ]
       }
     ]
@@ -128,7 +128,7 @@ To get the same from a Claude Code session running in a terminal, add a global `
 }
 ```
 
-The hook does nothing unless the flag file `~/.config/telegram-exec-notifier/ask-telegram` exists, so the terminal behaves as usual by default. Send `/ask on` (or `touch` the file) when you step away, and `/ask off` (or delete it) when you are back: while the flag is on, the terminal does not show the question until you answer on Telegram or `TELEGRAM_QUESTION_TIMEOUT` (default 600 s) passes. If the service is down, the answer does not arrive in time, or the flag is off, Claude asks in the terminal as before. Keep the hook `timeout` above `TELEGRAM_QUESTION_TIMEOUT`.
+The hook does nothing unless the flag file `~/.config/telegram-agent-bridge/ask-telegram` exists, so the terminal behaves as usual by default. Send `/ask on` (or `touch` the file) when you step away, and `/ask off` (or delete it) when you are back: while the flag is on, the terminal does not show the question until you answer on Telegram or `TELEGRAM_QUESTION_TIMEOUT` (default 600 s) passes. If the service is down, the answer does not arrive in time, or the flag is off, Claude asks in the terminal as before. Keep the hook `timeout` above `TELEGRAM_QUESTION_TIMEOUT`.
 
 **Prompt suggestions.** Sessions started from Telegram run with `--prompt-suggestions`: when Claude predicts your next prompt, the bot sends it with a **Enviar** button that runs it. Suggestions from a terminal session are not available to hooks, so they cannot be forwarded.
 
@@ -141,7 +141,7 @@ cp .env.example .env          # set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID
 HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up -d
 ```
 
-The image is published at `ghcr.io/sette/telegram-exec-notifier`. The port is published on `127.0.0.1` only; do not expose it to the network. Credentials come from `.env` through the environment, so the systemd encrypted-credential flow does not apply; the bot token is still hidden from the agents it starts. The CLI binaries must run inside the image (a glibc Linux image); if yours do not, build a custom image from this one.
+The image is published at `ghcr.io/sette/telegram-agent-bridge`. The port is published on `127.0.0.1` only; do not expose it to the network. Credentials come from `.env` through the environment, so the systemd encrypted-credential flow does not apply; the bot token is still hidden from the agents it starts. The CLI binaries must run inside the image (a glibc Linux image); if yours do not, build a custom image from this one.
 
 ## 4. Send a notification
 
@@ -156,7 +156,7 @@ some-command 2>&1 | notify-telegram --tool Codex
 
 ```python
 import asyncio
-from telegram_exec_notifier import TelegramNotifier
+from telegram_agent_bridge import TelegramNotifier
 
 asyncio.run(
     TelegramNotifier().execution_finished("Codex", "Training completed")
@@ -177,8 +177,21 @@ CI runs lint, tests on Python 3.10 to 3.13, a package build check and a Docker b
 One-time repository setup:
 
 1. Add the `RELEASE_PLEASE_TOKEN` secret (a personal access token with contents and pull request write access) so the release it creates can trigger the publish workflows.
-2. On PyPI, add a [trusted publisher](https://docs.pypi.org/trusted-publishers/) for `telegram-exec-notifier`: owner `Sette`, repository `telegram-exec-notifier`, workflow `python-publish.yml`, environment `pypi`. Create the `pypi` environment in the repository settings.
+2. On PyPI, add a [trusted publisher](https://docs.pypi.org/trusted-publishers/) for `telegram-agent-bridge`: owner `Sette`, repository `telegram-agent-bridge`, workflow `python-publish.yml`, environment `pypi`. Create the `pypi` environment in the repository settings.
 3. Do not edit `.release-please-manifest.json`, the version in `pyproject.toml` or the changelog by hand; the release PR does it.
+
+## Upgrading from telegram-exec-notifier
+
+The project was renamed to Telegram Agent Bridge. The package, the `telegram-agent-bridge` command, the Python module (`telegram_agent_bridge`), the systemd unit and the config directory changed name; `notify-telegram` is unchanged. To migrate an existing install:
+
+```sh
+systemctl --user disable --now telegram-exec-notifier.service
+mv ~/.config/telegram-exec-notifier ~/.config/telegram-agent-bridge
+pip uninstall telegram-exec-notifier && pip install telegram-agent-bridge
+./start-service.sh
+```
+
+If you registered the `ask_hook.py` hook, update its path to `telegram_agent_bridge/ask_hook.py`.
 
 ## Security notes
 

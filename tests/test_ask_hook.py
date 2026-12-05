@@ -3,7 +3,7 @@
 import io
 import json
 
-from telegram_exec_notifier import ask_hook
+from telegram_agent_bridge import ask_hook
 
 EVENT = {"tool_name": "AskUserQuestion",
          "tool_input": {"questions": [{"question": "Q?", "header": "H", "options": [{"label": "A"}], "multiSelect": False}]}}

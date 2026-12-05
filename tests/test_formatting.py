@@ -1,6 +1,6 @@
 """Tests for the Markdown to Telegram HTML converter."""
 
-from telegram_exec_notifier.formatting import markdown_to_telegram_html as convert
+from telegram_agent_bridge.formatting import markdown_to_telegram_html as convert
 
 
 def test_inline_styles():

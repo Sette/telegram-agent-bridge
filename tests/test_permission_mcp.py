@@ -2,7 +2,7 @@
 
 import json
 
-from telegram_exec_notifier import permission_mcp
+from telegram_agent_bridge import permission_mcp
 
 
 def test_initialize_and_tools_list():

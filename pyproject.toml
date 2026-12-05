@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "telegram-exec-notifier"
+name = "telegram-agent-bridge"
 version = "0.2.1"
 description = "Run Claude, Codex and Kiro from Telegram and get execution notifications"
 readme = "README.md"
@@ -25,13 +25,13 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Sette/telegram-exec-notifier"
-Repository = "https://github.com/Sette/telegram-exec-notifier"
-Issues = "https://github.com/Sette/telegram-exec-notifier/issues"
+Homepage = "https://github.com/Sette/telegram-agent-bridge"
+Repository = "https://github.com/Sette/telegram-agent-bridge"
+Issues = "https://github.com/Sette/telegram-agent-bridge/issues"
 
 [project.scripts]
-notify-telegram = "telegram_exec_notifier.cli:main"
-telegram-exec-notifier = "telegram_exec_notifier.server:main"
+notify-telegram = "telegram_agent_bridge.cli:main"
+telegram-agent-bridge = "telegram_agent_bridge.server:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "pylint>=3.3"]
