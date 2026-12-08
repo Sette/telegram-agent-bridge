@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.0.0](https://github.com/Sette/telegram-agent-bridge/compare/v0.2.1...v1.0.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* the package is now telegram-agent-bridge (module telegram_agent_bridge, command telegram-agent-bridge), the systemd unit is telegram-agent-bridge.service and the config directory moved to ~/.config/telegram-agent-bridge/.
+
+### Features
+
+* **questions:** ✨ answer claude's questions and offer prompt suggestions on telegram ([d745825](https://github.com/Sette/telegram-agent-bridge/commit/d745825c47a7b678f0d13ea0faa752d331854530))
+* **questions:** ✨ answer claude's questions and offer prompt suggestions on telegram ([d994b0b](https://github.com/Sette/telegram-agent-bridge/commit/d994b0bc2b994515b72808514dbd27d7add0219d))
+
+
+### Documentation
+
+* **readme:** 📝 document the telegram questions hook and prompt suggestions ([164f731](https://github.com/Sette/telegram-agent-bridge/commit/164f731cb4e3105cf2cf668d2265323094a5c300))
+
+
+### Code Refactoring
+
+* ♻️ rename project to telegram-agent-bridge ([eb4c6df](https://github.com/Sette/telegram-agent-bridge/commit/eb4c6df3800f14ef96e49688c984b8c0fa127363))
+
 ## [0.2.1](https://github.com/Sette/telegram-exec-notifier/compare/v0.2.0...v0.2.1) (2026-11-28)
 
 
